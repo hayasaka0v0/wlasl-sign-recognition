@@ -1,0 +1,20 @@
+[project]
+name = "new-datn-test"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+requires-python = ">=3.14"
+dependencies = [
+    "google-genai>=2.6.0",
+    "google-generativeai>=0.8.6",
+    "mediapipe>=0.10.35",
+    "opencv-python>=4.13.0.92",
+    "pandas>=3.0.2",
+    "pyarrow>=24.0.0",
+    "pyqt6>=6.11.0",
+    "python-dotenv>=1.2.2",
+    "scikit-learn>=1.8.0",
+    "torch>=2.11.0",
+    "torch-optimizer>=0.3.0",
+    "tqdm>=4.67.3",
+]

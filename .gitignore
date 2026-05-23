@@ -1,0 +1,52 @@
+# Python
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environment
+.venv
+
+# Environment / secrets
+.env
+.env.*
+!.env.example
+
+# Dataset and raw landmark data (too large for git — tens of GBs)
+dataset/
+landmarks/
+
+# MediaPipe model (auto-downloaded at runtime by ensure_model_file())
+models/
+
+# Jupyter checkpoints
+.ipynb_checkpoints/
+notebooks/.ipynb_checkpoints/
+
+# --- Checkpoints: ignore all .pt files and label JSONs by default ---
+checkpoints/*.pt
+checkpoints/**/*.pt
+checkpoints/*_labels.json
+
+# Un-ignore the two best production models (4–5 MB each, 85% and 68% accuracy)
+!checkpoints/asl100_transformer_v4_no_weight_best.pt
+!checkpoints/asl100_transformer_v4_no_weight_labels.json
+!checkpoints/asl300_transformer_v4_best.pt
+!checkpoints/asl300_transformer_v4_labels.json
+
+# Experiment logs inside checkpoints/ are plain CSV — tracked by default (no rule needed)
+
+# Reports (evaluation CSVs / confusion matrices) — comment out to include them
+reports/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo

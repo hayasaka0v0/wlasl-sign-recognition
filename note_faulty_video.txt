@@ -1,0 +1,15 @@
+00625-accident : different variant
+68720-all: nham thanh later vi co variant co moveset giong nhau => nen loai bo landmark
+05735-before: 90% maybe not "before" => remove
+05739-before: low res easy to extracted wrong => should remove
+69251-brother: dont know why video looks good enough
+08429-but: Cant seem to confirm correction => should get rid
+11772-color: correct but have extra movement => should crop or delete
+12332-computer: correct but have too many variant => limit to one => should delete and check gloss "computer"
+12336-computer: correct , im going with this variant
+65403-cool: kinda sus => should delete
+70271-cool: but in the mean of middle of cold and hot => should check gloss "cool"
+13325-corn: correct but not common => should delete
+17097-dog: kinda miss hand landmark => look into it more
+18326-eat: kinda incorrect have a more common variant => delete is okay
+21890-fine: cant find that variant => should delete
