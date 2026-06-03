@@ -9,10 +9,20 @@ wheels/
 # Virtual environment
 .venv
 
-# Environment / secrets
+# Environment / secrets — never commit API keys
 .env
 .env.*
 !.env.example
+*.key
+*.pem
+secrets.json
+secrets.yaml
+secrets.toml
+
+# Claude / AI assistant context files
+CLAUDE.md
+AGENT.md
+.claude/
 
 # Dataset and raw landmark data (too large for git — tens of GBs)
 dataset/

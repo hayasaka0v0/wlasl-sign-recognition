@@ -144,6 +144,27 @@ def build_confusion_and_per_class(predictions, num_classes):
     return confusion, per_class
 
 
+def compute_f1_scores(confusion):
+    """Compute per-class, macro, and weighted F1 from a confusion matrix."""
+    num_classes = confusion.shape[0]
+    f1_per_class = np.zeros(num_classes)
+    support = confusion.sum(axis=1)  # actual samples per class
+
+    for c in range(num_classes):
+        tp = confusion[c, c]
+        fp = confusion[:, c].sum() - tp   # others predicted as c
+        fn = confusion[c, :].sum() - tp   # c predicted as others
+        precision = tp / (tp + fp) if (tp + fp) > 0 else 0.0
+        recall    = tp / (tp + fn) if (tp + fn) > 0 else 0.0
+        denom = precision + recall
+        f1_per_class[c] = 2 * precision * recall / denom if denom > 0 else 0.0
+
+    macro_f1    = f1_per_class.mean()
+    weighted_f1 = (f1_per_class * support).sum() / support.sum() if support.sum() > 0 else 0.0
+
+    return f1_per_class, macro_f1, weighted_f1
+
+
 def write_prediction_csv(path, predictions, id_to_label):
     fieldnames = [
         "split", "video_id", "label", "target_id", "pred_label", "pred_id",
@@ -173,9 +194,9 @@ def write_prediction_csv(path, predictions, id_to_label):
             })
 
 
-def write_per_class_csv(path, per_class, id_to_label):
+def write_per_class_csv(path, per_class, id_to_label, f1_per_class):
     with path.open("w", newline="", encoding="utf-8") as f:
-        writer = csv.DictWriter(f, fieldnames=["label", "label_id", "samples", "top1", "top5"])
+        writer = csv.DictWriter(f, fieldnames=["label", "label_id", "samples", "top1", "top5", "f1"])
         writer.writeheader()
         for class_id in range(len(per_class)):
             stats = per_class[class_id]
@@ -186,12 +207,13 @@ def write_per_class_csv(path, per_class, id_to_label):
                 "samples": n,
                 "top1": stats["top1"] / n if n else 0.0,
                 "top5": stats["top5"] / n if n else 0.0,
+                "f1": f1_per_class[class_id],
             })
 
 
 def append_summary(path, row):
     path.parent.mkdir(parents=True, exist_ok=True)
-    fieldnames = ["checkpoint", "split", "samples", "loss", "top1", "top5", "num_classes"]
+    fieldnames = ["checkpoint", "split", "samples", "loss", "top1", "top5", "macro_f1", "weighted_f1", "num_classes"]
     write_header = not path.exists()
     with path.open("a", newline="", encoding="utf-8") as f:
         writer = csv.DictWriter(f, fieldnames=fieldnames)
@@ -260,10 +282,12 @@ def main():
                                 num_workers=args.num_workers, device=device)
         confusion, per_class = build_confusion_and_per_class(result["predictions"], len(label_to_id))
 
+        f1_per_class, macro_f1, weighted_f1 = compute_f1_scores(confusion)
+
         prefix = args.output_dir / f"{stem}_{split}"
         np.save(str(prefix) + "_confusion.npy", confusion)
         write_prediction_csv(Path(str(prefix) + "_predictions.csv"), result["predictions"], id_to_label)
-        write_per_class_csv(Path(str(prefix) + "_per_class.csv"), per_class, id_to_label)
+        write_per_class_csv(Path(str(prefix) + "_per_class.csv"), per_class, id_to_label, f1_per_class)
         append_summary(args.output_dir / "evaluation_summary.csv", {
             "checkpoint": args.checkpoint.as_posix(),
             "split": split,
@@ -271,12 +295,15 @@ def main():
             "loss": result["loss"],
             "top1": result["top1"],
             "top5": result["top5"],
+            "macro_f1": macro_f1,
+            "weighted_f1": weighted_f1,
             "num_classes": len(label_to_id),
         })
 
         print(
             f"  {split}: samples={result['samples']}  "
-            f"loss={result['loss']:.4f}  top1={result['top1']:.4f}  top5={result['top5']:.4f}"
+            f"loss={result['loss']:.4f}  top1={result['top1']:.4f}  top5={result['top5']:.4f}  "
+            f"macro_f1={macro_f1:.4f}  weighted_f1={weighted_f1:.4f}"
         )
 
 
