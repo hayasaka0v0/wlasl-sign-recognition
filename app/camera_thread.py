@@ -67,6 +67,11 @@ class CameraThread(QThread):
                 self._countdown_active = True
                 self._countdown_buffer = []
 
+    def swap_inferencer(self, new_inferencer: Inferencer):
+        """Hot-swap the model. Safe to call from the main thread at any time."""
+        with self._lock:
+            self.inferencer = new_inferencer
+
     # ── Camera loop ───────────────────────────────────────────────────────────
 
     def run(self):

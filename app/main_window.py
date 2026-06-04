@@ -22,9 +22,31 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
+from pathlib import Path
+
 from .camera_thread import CameraThread
 from .inferencer import Inferencer
 from .llm_client import PROVIDERS, LLMThread
+
+# ── Available model checkpoints ───────────────────────────────────────────────
+# Only entries whose path exists on disk are shown in the picker.
+_CHECKPOINTS = [
+    {
+        "label":   "ASL 100  — 82.3% top-1",
+        "path":    Path("checkpoints/asl100_transformer_v4_no_weight_best.pt"),
+        "classes": 100,
+    },
+    {
+        "label":   "ASL 300  — 67.9% top-1",
+        "path":    Path("checkpoints/asl300_transformer_v4_best.pt"),
+        "classes": 300,
+    },
+    {
+        "label":   "ASL 2000 — (no eval)",
+        "path":    Path("checkpoints/asl2000_transformer_v1_best.pt"),
+        "classes": 2000,
+    },
+]
 
 # ── Palette ───────────────────────────────────────────────────────────────────
 _BG      = "#0d1117"
@@ -215,6 +237,7 @@ class MainWindow(QMainWindow):
         self._llm_provider: str = "gemini"
         self._llm_api_key: str = os.getenv("GEMINI_API_KEY", "")
         self._llm_thread: LLMThread | None = None
+        self._ckpt_path: Path = Path(checkpoint)
 
         import torch
         device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
@@ -234,6 +257,7 @@ class MainWindow(QMainWindow):
         self._cam_thread.error.connect(self._on_error)
 
         self._build_ui()
+        self._model_btn.setText(f"Model  [{self._inferencer.num_classes}]")
         self._cam_thread.start()
         self.statusBar().showMessage(
             f"{self._inferencer.num_classes} classes  ·  Auto mode  ·  "
@@ -451,6 +475,9 @@ class MainWindow(QMainWindow):
         self._mode_btn = _btn("Manual  [M]", _DIM,      "#354060")
         self._mode_btn.clicked.connect(self._toggle_mode)
 
+        self._model_btn = _btn("Model  [100]", "#0d2a2a", "#103a3a", "#2dd4bf")
+        self._model_btn.clicked.connect(self._switch_model)
+
         ai_btn = _btn("AI Settings",         "#1e1535", "#2e2050", _PURPLE)
         ai_btn.clicked.connect(self._set_api_key)
 
@@ -458,6 +485,7 @@ class MainWindow(QMainWindow):
         lo.addWidget(del_btn,            stretch=1)
         lo.addWidget(clear_btn,          stretch=1)
         lo.addWidget(self._mode_btn,     stretch=1)
+        lo.addWidget(self._model_btn,    stretch=1)
         lo.addWidget(ai_btn,             stretch=1)
         return bar
 
@@ -628,6 +656,57 @@ class MainWindow(QMainWindow):
             )
             self._mode_btn.setText("Manual  [M]")
             self.statusBar().showMessage("Auto mode  ·  live predictions every 5 frames")
+
+    # ── Model switcher ─────────────────────────────────────────────────────────
+
+    def _switch_model(self):
+        available = [c for c in _CHECKPOINTS if c["path"].exists()]
+        if not available:
+            QMessageBox.warning(self, "No models found",
+                                "No checkpoint files found in checkpoints/.")
+            return
+
+        labels  = [c["label"] for c in available]
+        current = next(
+            (i for i, c in enumerate(available) if c["path"] == self._ckpt_path), 0
+        )
+        chosen_label, ok = QInputDialog.getItem(
+            self, "Switch Model", "Select checkpoint:", labels, current, False
+        )
+        if not ok:
+            return
+
+        chosen = available[labels.index(chosen_label)]
+        if chosen["path"] == self._ckpt_path:
+            return  # already loaded
+
+        self._model_btn.setEnabled(False)
+        self.statusBar().showMessage(f"Loading {chosen['path'].name} …")
+        QWidget.repaint(self)  # flush the status bar update before blocking
+
+        import torch
+        try:
+            device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+            new_inferencer = Inferencer(str(chosen["path"]), device)
+        except Exception as e:
+            QMessageBox.critical(self, "Load failed", str(e))
+            self._model_btn.setEnabled(True)
+            self.statusBar().showMessage("Model load failed.")
+            return
+
+        self._cam_thread.swap_inferencer(new_inferencer)
+        self._inferencer  = new_inferencer
+        self._ckpt_path   = chosen["path"]
+        self._words.clear()
+        self._rebuild_word_bar()
+
+        n = new_inferencer.num_classes
+        self._classes_val.setText(str(n))
+        self._model_btn.setText(f"Model  [{n}]")
+        self._model_btn.setEnabled(True)
+        self.statusBar().showMessage(
+            f"Loaded {chosen['path'].name}  ·  {n} classes"
+        )
 
     # ── Key events ─────────────────────────────────────────────────────────────
 
