@@ -35,16 +35,8 @@ models/
 .ipynb_checkpoints/
 notebooks/.ipynb_checkpoints/
 
-# --- Checkpoints: ignore all .pt files and label JSONs by default ---
-checkpoints/*.pt
-checkpoints/**/*.pt
-checkpoints/*_labels.json
+# Checkpoints: track everything
 
-# Un-ignore the two best production models (4–5 MB each, 85% and 68% accuracy)
-!checkpoints/asl100_transformer_v4_no_weight_best.pt
-!checkpoints/asl100_transformer_v4_no_weight_labels.json
-!checkpoints/asl300_transformer_v4_best.pt
-!checkpoints/asl300_transformer_v4_labels.json
 
 # Experiment logs inside checkpoints/ are plain CSV — tracked by default (no rule needed)
 

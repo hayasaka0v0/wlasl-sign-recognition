@@ -1,0 +1,16 @@
+{
+  "label_to_id": {
+    "book": 0,
+    "chair": 1,
+    "computer": 2,
+    "drink": 3,
+    "go": 4
+  },
+  "id_to_label": {
+    "0": "book",
+    "1": "chair",
+    "2": "computer",
+    "3": "drink",
+    "4": "go"
+  }
+}
