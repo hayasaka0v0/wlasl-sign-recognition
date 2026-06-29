@@ -111,7 +111,11 @@ class EvalLandmarkDataset(Dataset):
         if self.normalize:
             landmarks = normalize_landmark_coordinates(landmarks)
 
-        return torch.from_numpy(landmarks), torch.tensor(row["target"], dtype=torch.long), index
+        is_nonzero = (np.abs(landmarks).sum(axis=1) > 0)
+        nonzero_indices = np.where(is_nonzero)[0]
+        true_length = int(nonzero_indices[-1] + 1) if len(nonzero_indices) > 0 else 1
+
+        return torch.from_numpy(landmarks), torch.tensor(row["target"], dtype=torch.long), true_length, index
 
 
 def evaluate_split(model, rows, normalize, batch_size, num_workers, device):
@@ -132,11 +136,11 @@ def evaluate_split(model, rows, normalize, batch_size, num_workers, device):
     predictions = []
 
     with torch.no_grad():
-        for landmarks, targets, indices in tqdm(dataloader, desc="Evaluating", unit="batch", leave=False):
+        for landmarks, targets, lengths, indices in tqdm(dataloader, desc="Evaluating", unit="batch", leave=False):
             landmarks = landmarks.to(device, non_blocking=True)
             targets = targets.to(device, non_blocking=True)
 
-            logits = model(landmarks)
+            logits = model(landmarks, lengths)
             loss = criterion(logits, targets)
             probabilities = torch.softmax(logits, dim=1)
             max_k = min(5, logits.shape[1])
@@ -164,6 +168,21 @@ def evaluate_split(model, rows, normalize, batch_size, num_workers, device):
         "samples": total_samples,
         "predictions": predictions,
     }
+
+
+def compute_macro_f1(confusion):
+    num_classes = confusion.shape[0]
+    f1_per_class = np.zeros(num_classes)
+    for c in range(num_classes):
+        tp = confusion[c, c]
+        fp = confusion[:, c].sum() - tp
+        fn = confusion[c, :].sum() - tp
+        denom = 2 * tp + fp + fn
+        f1_per_class[c] = 2 * tp / denom if denom > 0 else 0.0
+    support = confusion.sum(axis=1)
+    macro_f1 = f1_per_class.mean()
+    weighted_f1 = (f1_per_class * support).sum() / support.sum() if support.sum() > 0 else 0.0
+    return macro_f1, weighted_f1
 
 
 def build_confusion_and_per_class(predictions, num_classes):
@@ -194,6 +213,8 @@ def append_summary(path, row):
         "loss",
         "top1",
         "top5",
+        "macro_f1",
+        "weighted_f1",
         "num_classes",
         "normalize",
     ]
@@ -288,7 +309,7 @@ def main():
         num_classes=checkpoint_args["num_classes"],
         dropout=checkpoint_args["dropout"],
     ).to(device)
-    model.load_state_dict(checkpoint["model_state"])
+    model.load_state_dict(checkpoint["model_state"], strict=False)
 
     args.output_dir.mkdir(parents=True, exist_ok=True)
     splits = [split.strip() for split in args.splits.split(",") if split.strip()]
@@ -315,6 +336,7 @@ def main():
             device=device,
         )
         confusion, per_class = build_confusion_and_per_class(result["predictions"], len(label_to_id))
+        macro_f1, weighted_f1 = compute_macro_f1(confusion)
 
         prefix = args.output_dir / f"{stem}_{split}"
         np.save(prefix.with_name(prefix.name + "_confusion.npy"), confusion)
@@ -329,6 +351,8 @@ def main():
                 "loss": result["loss"],
                 "top1": result["top1"],
                 "top5": result["top5"],
+                "macro_f1": macro_f1,
+                "weighted_f1": weighted_f1,
                 "num_classes": len(label_to_id),
                 "normalize": int(normalize),
             },
@@ -336,7 +360,8 @@ def main():
 
         print(
             f"{split}: samples={result['samples']} "
-            f"loss={result['loss']:.4f} top1={result['top1']:.4f} top5={result['top5']:.4f}"
+            f"loss={result['loss']:.4f} top1={result['top1']:.4f} top5={result['top5']:.4f} "
+            f"macro_f1={macro_f1:.4f} weighted_f1={weighted_f1:.4f}"
         )
 
 

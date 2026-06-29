@@ -1,0 +1,1 @@
+{"nodes": [{"id": "checkpoints_asl300_transformer_v5_labels", "label": "asl300_transformer_v5 Label Map (300 classes)", "file_type": "document", "source_file": "checkpoints/asl300_transformer_v5_labels.json", "source_location": null, "source_url": null, "captured_at": null, "author": null, "contributor": null}], "edges": [], "hyperedges": []}

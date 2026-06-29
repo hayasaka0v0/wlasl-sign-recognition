@@ -1,0 +1,1 @@
+{"nodes": [{"id": "checkpoints_wlasl300_bigru_labels", "label": "wlasl300_bigru Label Map (300 classes, BiGRU)", "file_type": "document", "source_file": "checkpoints/wlasl300_bigru_labels.json", "source_location": null, "source_url": null, "captured_at": null, "author": null, "contributor": null}], "edges": [], "hyperedges": []}
